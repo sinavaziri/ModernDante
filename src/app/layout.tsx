@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Libre_Franklin } from "next/font/google";
 import localFont from "next/font/local";
+import { SITE_URL } from "@/lib/site";
 import SiteFooter from "@/components/SiteFooter";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -42,8 +43,20 @@ const libreFranklin = Libre_Franklin({
 });
 
 export const metadata: Metadata = {
-  title: "The Divine Comedy - Modern Translation",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "The Divine Comedy - Modern Translation", template: "%s | The Divine Comedy" },
   description: "Dante's Divine Comedy in modern English, with Gustave Doré's illustrations and character-voiced narration",
+  openGraph: {
+    title: "The Divine Comedy - Modern Translation",
+    description: "Dante's Divine Comedy in modern English, with Gustave Doré's illustrations and character-voiced narration",
+    siteName: "The Divine Comedy",
+    type: "website",
+    images: [{ url: "/images-plates/1.webp", width: 1072, height: 1360, alt: "Dante in the dark wood" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: [{ url: "/images-plates/1.webp", alt: "Dante in the dark wood" }],
+  },
 };
 
 // The browser's own bars match the page background in each theme

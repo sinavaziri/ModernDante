@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAllCanticas, getCanticaInfo, getNextCanto, getPreviousCanto, toRoman, type Cantica } from '@/lib/canticas';
@@ -20,21 +21,59 @@ function cantoLabel(from: Cantica, to: { cantica: Cantica; number: number }): st
 const STEP_LINK =
   'inline-flex h-10 items-center gap-1 rounded-sm border border-border bg-background px-2 sm:px-3 text-sm text-foreground hover:border-primary/50 hover:text-primary transition-colors';
 
+function CantoSelect({ id, value, onNavigate, children }: {
+  id: string;
+  value: string | number;
+  onNavigate: (value: string) => void;
+  children: React.ReactNode;
+}) {
+  const [selected, setSelected] = useState(String(value));
+  const keyboard = useRef(false);
+  const pending = useRef<string | null>(null);
+  const commit = () => {
+    const next = pending.current;
+    pending.current = null;
+    keyboard.current = false;
+    if (next !== null && next !== String(value)) onNavigate(next);
+  };
+
+  return (
+    <select
+      id={id}
+      value={selected}
+      onPointerDown={() => { keyboard.current = false; }}
+      onKeyDown={e => {
+        if (e.key === 'Escape') {
+          pending.current = null;
+          keyboard.current = false;
+          setSelected(String(value));
+        } else if (e.key !== 'Tab') {
+          // Native selects can change on each arrow press without opening their menu.
+          keyboard.current = true;
+        }
+      }}
+      onKeyUp={e => { if (e.key === 'Enter') commit(); }}
+      onBlur={commit}
+      onChange={e => {
+        const next = e.currentTarget.value;
+        setSelected(next);
+        if (keyboard.current) pending.current = next;
+        else {
+          pending.current = null;
+          if (next !== String(value)) onNavigate(next);
+        }
+      }}
+      className="w-full h-10 appearance-none px-3 py-2 pr-8 bg-background border border-border rounded-sm text-sm font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors cursor-pointer"
+    >
+      {children}
+    </select>
+  );
+}
 export default function CantoSelector({ currentCantica, currentCanto, cantos }: CantoSelectorProps) {
   const router = useRouter();
   const canticas = getAllCanticas();
   const previous = getPreviousCanto(currentCantica, currentCanto);
   const next = getNextCanto(currentCantica, currentCanto);
-
-  const handleCanticaChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newCantica = e.target.value as Cantica;
-    router.push(`/${newCantica}/1`);
-  };
-
-  const handleCantoChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newCanto = parseInt(e.target.value);
-    router.push(`/${currentCantica}/${newCanto}`);
-  };
 
   return (
     <div className="bg-muted/30 border-b border-border">
@@ -49,18 +88,18 @@ export default function CantoSelector({ currentCantica, currentCanto, cantos }: 
                 Select Cantica
               </label>
               <div className="relative">
-                <select
+                <CantoSelect
+                  key={currentCantica}
                   id="cantica-select"
                   value={currentCantica}
-                  onChange={handleCanticaChange}
-                  className="w-full h-10 appearance-none px-3 py-2 pr-8 bg-background border border-border rounded-sm text-sm font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors cursor-pointer"
+                  onNavigate={value => router.push(`/${value}/1`)}
                 >
                   {canticas.map((c) => (
                     <option key={c.name} value={c.name}>
                       {c.displayName}
                     </option>
                   ))}
-                </select>
+                </CantoSelect>
                 <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />
@@ -75,18 +114,18 @@ export default function CantoSelector({ currentCantica, currentCanto, cantos }: 
                 Select Canto
               </label>
               <div className="relative">
-                <select
+                <CantoSelect
+                  key={`${currentCantica}/${currentCanto}`}
                   id="canto-select"
                   value={currentCanto}
-                  onChange={handleCantoChange}
-                  className="w-full h-10 appearance-none px-3 py-2 pr-8 bg-background border border-border rounded-sm text-sm font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors cursor-pointer"
+                  onNavigate={value => router.push(`/${currentCantica}/${value}`)}
                 >
                   {cantos.map((canto) => (
                     <option key={canto.number} value={canto.number}>
                       {canto.title}
                     </option>
                   ))}
-                </select>
+                </CantoSelect>
                 <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />

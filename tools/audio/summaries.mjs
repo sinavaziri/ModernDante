@@ -6,7 +6,7 @@
  *
  *   node tools/audio/summaries.mjs --only inferno:1 --dry-run   what it would record, spends nothing
  *   node tools/audio/summaries.mjs --only inferno:1             record and build
- *   node tools/audio/summaries.mjs --only inferno:1 --publish   copy the built MP3 into public/
+ *   node tools/audio/summaries.mjs --only inferno:1 --publish   record and build if needed, then copy into public/
  *   node tools/audio/summaries.mjs --all --max-credits 40000    a run above the default 1,500 credit cap
  *
  *   node tools/audio/summaries.mjs --intro                     the narration of the Start here page (data/start-here.json)
@@ -39,7 +39,8 @@ const dryRun = args.includes('--dry-run');
 const publish = args.includes('--publish');
 const remix = args.includes('--remix');
 const capAt = args.indexOf('--max-credits');
-const cap = capAt >= 0 ? parseInt(args[capAt + 1], 10) : DEFAULT_CREDIT_CAP;
+const cap = capAt >= 0 ? Number(args[capAt + 1]) : DEFAULT_CREDIT_CAP;
+if (!Number.isSafeInteger(cap) || cap <= 0) throw new Error('--max-credits needs a finite positive integer');
 
 function plan(cantica, n) {
   const text = SUMMARIES[cantica]?.[n];
@@ -174,18 +175,6 @@ function writeIntroTimings(p) {
 const plans = args.includes('--intro') ? [introPlan()] : selectCantos(args).map(([cantica, n]) => plan(cantica, n)).filter(Boolean);
 if (!plans.length) throw new Error('None of those cantos has a summary in data/canto-summaries.json');
 
-if (publish) {
-  for (const p of plans) {
-    if (!fs.existsSync(`${p.base}.mp3`) || readJson(`${p.base}.json`).text !== p.text) throw new Error(`${p.label}: not recorded, or its text changed since it was`);
-    if (!isRecorded(p)) log(`${p.label}: note, this recording is not in the voice data/voices.json now names for summaries`);
-    fs.mkdirSync(path.dirname(p.live), { recursive: true });
-    fs.copyFileSync(`${p.base}.mp3`, p.live);
-    log(`${p.label}: copied to ${path.relative(ROOT, p.live)}`);
-    if (!p.cantica) writeIntroTimings(p);
-  }
-  process.exit(0);
-}
-
 const missing = remix ? [] : plans.filter(p => !isRecorded(p));
 const sounds = [...new Set(plans.flatMap(soundsFor))].filter(name => !fs.existsSync(soundFile(name)));
 const soundEstimate = sounds.reduce((sum, name) => sum + soundCost(name), 0);
@@ -197,10 +186,25 @@ for (const p of plans) {
 }
 for (const name of sounds) log(`sound ${name}: ${EFFECTS.sounds[name]?.seconds}s to generate with ${EFFECTS.model}, about ${soundCost(name)} credits`);
 log(`${missing.length} to record with ${MODEL}, ${sounds.length} sounds to generate, about ${estimate} credits. Cap ${cap}.`);
-if (dryRun) process.exit(0);
+if (dryRun) {
+  if (publish) {
+    for (const p of plans) {
+      log(`${p.label}: would publish ${path.relative(ROOT, p.live)} after recording and building if needed`);
+      if (!p.cantica) log(`${p.label}: would write data/start-here-timings.json`);
+    }
+  }
+  process.exit(0);
+}
 if (estimate > cap) throw new Error(`About ${estimate} credits is over the ${cap} cap. Pass --max-credits to raise it.`);
 
 let spent = 0;
+function checkBudget(label, requestEstimate) {
+  if (spent + requestEstimate > cap) {
+    log(`STOP Stopped before ${label}: about ${requestEstimate} credits more would pass the ${cap} credit cap, with ${spent} recorded. Raise it with --max-credits.`);
+    process.exit(3);
+  }
+}
+
 if (missing.length || sounds.length) {
   loadEnv();
   const apiKey = process.env.ELEVENLABS_API_KEY;
@@ -209,9 +213,13 @@ if (missing.length || sounds.length) {
   const remaining = subscription.character_limit - subscription.character_count;
   if (estimate + QUOTA_MARGIN > remaining) throw new Error(`Only ${remaining} credits are left on the account, and this needs about ${estimate}.`);
 
-  for (const name of sounds) spent += await makeSound(name, apiKey);
+  for (const name of sounds) {
+    checkBudget(`sound ${name}`, soundCost(name));
+    spent += await makeSound(name, apiKey);
+  }
 
   for (const p of missing) {
+    checkBudget(p.label, Math.ceil(p.sent.length * CREDITS_PER_CHARACTER));
     const entry = { time: new Date().toISOString(), canto: p.label, segment: 1, characters: p.sent.length, attempt: 1 };
     let res;
     try {
@@ -243,9 +251,20 @@ if (missing.length || sounds.length) {
   }
 }
 
-// Build what was just recorded, or with --remix every summary that has a recording
-for (const p of remix ? plans.filter(p => fs.existsSync(`${p.base}.raw.mp3`)) : missing) {
+// Build new recordings and missing mixes, or with --remix every summary that has a recording
+const toBuild = remix ? plans.filter(p => fs.existsSync(`${p.base}.raw.mp3`)) : plans.filter(p => missing.includes(p) || !fs.existsSync(`${p.base}.mp3`) || !fs.existsSync(`${p.base}.voice.mp3`));
+for (const p of toBuild) {
   const seconds = build(p);
   log(`${p.label}: built, ${seconds.toFixed(1)}s${p.cantica && (seconds > 85 || seconds < 40) ? ' (outside 40 to 85 seconds)' : ''}`);
+}
+if (publish) {
+  for (const p of plans) {
+    if (!fs.existsSync(`${p.base}.mp3`) || readJson(`${p.base}.json`).text !== p.text) throw new Error(`${p.label}: not recorded, or its text changed since it was`);
+    if (!isRecorded(p)) log(`${p.label}: note, this recording is not in the voice data/voices.json now names for summaries`);
+    fs.mkdirSync(path.dirname(p.live), { recursive: true });
+    fs.copyFileSync(`${p.base}.mp3`, p.live);
+    log(`${p.label}: copied to ${path.relative(ROOT, p.live)}`);
+    if (!p.cantica) writeIntroTimings(p);
+  }
 }
 log(`Done. ${spent} credits spent.`);

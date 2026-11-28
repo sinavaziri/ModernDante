@@ -42,12 +42,13 @@ export default function Navigation({ cantica }: NavigationProps) {
           {/* Logo / Home */}
           <Link
             href="/"
+            aria-current={pathname === '/' ? 'page' : undefined}
             className="flex items-center space-x-3 group"
           >
             <div className="flex items-center justify-center w-10 h-10 rounded-sm overflow-hidden bg-brand group-hover:bg-brand/90 transition-all duration-300">
               <Image
                 src="/images/dante-logo.webp"
-                alt="Dante Alighieri"
+                alt=""
                 width={40}
                 height={40}
                 className="w-full h-full object-cover grayscale opacity-70 group-hover:opacity-90 transition-all duration-300"
@@ -93,6 +94,7 @@ export default function Navigation({ cantica }: NavigationProps) {
               {pathname !== '/' && (
                 <Link
                   href="/start"
+                  aria-current={pathname === '/start' ? 'page' : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`block px-4 py-3 rounded-sm font-medium transition-all ${
                     pathname === '/start'
@@ -107,6 +109,7 @@ export default function Navigation({ cantica }: NavigationProps) {
                 <Link
                   key={c.name}
                   href={`/${c.name}/1`}
+                  aria-current={cantica === c.name ? 'page' : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`block px-4 py-3 rounded-sm font-medium transition-all ${
                     cantica === c.name
@@ -120,6 +123,7 @@ export default function Navigation({ cantica }: NavigationProps) {
               {/* Illustrations Link */}
               <Link
                 href="/gallery"
+                aria-current={pathname === '/gallery' ? 'page' : undefined}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`block px-4 py-3 rounded-sm font-medium transition-all ${
                   pathname === '/gallery'
@@ -131,6 +135,7 @@ export default function Navigation({ cantica }: NavigationProps) {
               </Link>
               <Link
                 href="/map"
+                aria-current={pathname.startsWith('/map') ? 'page' : undefined}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`block px-4 py-3 rounded-sm font-medium transition-all ${
                   pathname.startsWith('/map')

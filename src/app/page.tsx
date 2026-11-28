@@ -50,6 +50,8 @@ export default function HomePage() {
                   <div className="aspect-[4/5] overflow-hidden rounded-sm border border-border/40 bg-muted shadow-sm">
                     <img
                       src={plate.src}
+                      width={640}
+                      height={800}
                       srcSet={plate.srcSet}
                       sizes="(min-width: 768px) 33vw, 100vw"
                       alt=""

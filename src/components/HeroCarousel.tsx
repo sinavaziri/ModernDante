@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { toRoman } from '@/lib/canticas';
-import type { CarouselSlide } from '@/lib/image-mappings';
+import type { CarouselSlide } from '@/lib/image-helpers';
 
 const ADVANCE_MS = 7000;
 

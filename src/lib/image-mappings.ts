@@ -3,15 +3,9 @@
 import imageMappingsData from '@/data/image-mappings.json';
 import plateImages from '@/data/plate-images.json';
 import homeCarousel from '@/data/home-carousel.json';
+import { titleCase, type ImageData, type PlateData, type PlateImage, type CarouselSlide } from './image-helpers';
+export { titleCase, type ImageData, type PlateData, type PlateImage, type CarouselSlide } from './image-helpers';
 import { getAllCanticas } from '@/lib/canticas';
-
-export interface ImageData {
-  imageNumber: number;
-  filename: string;
-  title: string;
-  quote: string;
-  lines: string;
-}
 
 type CantoMapping = Record<string, ImageData[]>;
 
@@ -56,12 +50,6 @@ export function getImagesForCanto(cantica: string, cantoNumber: number): ImageDa
   return cantoMapping[key] || NO_IMAGES;
 }
 
-/** A plate, with the canto it illustrates */
-export interface PlateData extends ImageData {
-  cantica: string;
-  canto: number;
-}
-
 /** Every plate, in order from 1 to 135 */
 export function getAllPlates(): PlateData[] {
   return imageMappingsData.images as PlateData[];
@@ -72,17 +60,6 @@ export function getPlate(imageNumber: number): PlateData | undefined {
   return getAllPlates().find(i => i.imageNumber === imageNumber);
 }
 
-export interface PlateImage {
-  /** The plate at its full size, for the full-screen view */
-  src: string;
-  /** The full size and a smaller copy, for the browser to choose from */
-  srcSet: string;
-  /** The smaller copy by itself */
-  small: string;
-  width: number;
-  height: number;
-}
-
 /** The WebP copies of a plate, made by `npm run images:plates` */
 export function getPlateImage(imageNumber: number): PlateImage {
   const size = (plateImages.sizes as Record<string, number[]>)[imageNumber];
@@ -91,31 +68,6 @@ export function getPlateImage(imageNumber: number): PlateImage {
   const src = `/images-plates/${imageNumber}.webp`;
   const small = `/images-plates/${imageNumber}-${plateImages.small}.webp`;
   return { src, small, srcSet: `${small} ${plateImages.small}w, ${src} ${width}w`, width, height };
-}
-
-export interface CarouselSlide {
-  imageNumber: number;
-  title: string;
-  /** Display name, e.g. "Inferno" */
-  canticaName: string;
-  canto: number;
-  href: string;
-  src: string;
-  srcSet: string;
-}
-
-const MINOR_WORDS = new Set(['a', 'an', 'and', 'of', 'the', 'to', 'in', 'on']);
-
-/** Plate titles are stored in capitals: "THE WAY TO THE UPPER WORLD" becomes "The Way to the Upper World" */
-export function titleCase(title: string): string {
-  return title
-    .toLowerCase()
-    .split(/(\s+|—)/)
-    .map((word, i, parts) => {
-      const startsPart = i === 0 || parts[i - 1] === '—';
-      return !startsPart && MINOR_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1);
-    })
-    .join('');
 }
 
 /** The lighter WebP copies of a home page plate, made by `npm run images:carousel` */

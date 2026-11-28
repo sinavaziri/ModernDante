@@ -14,6 +14,7 @@ export interface OpenNote {
   mode: 'hover' | 'focus' | 'pinned';
   /** On a touch screen the card opens as a sheet from the bottom of the screen */
   sheet: boolean;
+  keyboard?: boolean;
 }
 
 interface NoteCardProps {
@@ -26,6 +27,7 @@ interface NoteCardProps {
   art?: NoteArt;
   open: OpenNote;
   onClose: () => void;
+  onReturnFocus: (anchor: HTMLElement) => void;
   /** Shows the plate full screen */
   onViewPlate: (plate: NotePlate) => void;
   onPointerEnter: () => void;
@@ -45,7 +47,7 @@ const SIDE_RISE = 14;
  * A note's preview: beside the poem on a screen with a mouse (under or over its phrase when
  * the window is too narrow), and as a sheet from the bottom of the screen on a touch screen.
  */
-export default function NoteCard({ id, note, entity, plate, art, open, onClose, onViewPlate, onPointerEnter, onPointerLeave }: NoteCardProps) {
+export default function NoteCard({ id, note, entity, plate, art, open, onClose, onReturnFocus, onViewPlate, onPointerEnter, onPointerLeave }: NoteCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
   // Beside the poem, level with its phrase, like a note in the margin, so it covers none of the
@@ -143,10 +145,31 @@ export default function NoteCard({ id, note, entity, plate, art, open, onClose, 
     return () => {
       document.removeEventListener('keydown', keepTabInside);
       if (opener.isConnected && (!document.activeElement || document.activeElement === document.body || sheet.contains(document.activeElement))) {
-        opener.focus({ preventScroll: true });
+        onReturnFocus(opener);
       }
     };
-  }, [open.sheet, open.anchor]);
+  }, [open.sheet, open.anchor, onReturnFocus]);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (open.sheet || open.mode !== 'pinned' || !open.keyboard || !card) return;
+    const opener = open.anchor;
+    // A card whose phrase is under the header or the player is hidden, and a hidden card can't take focus
+    let frame = 0;
+    if (card.style.visibility === 'hidden') {
+      opener.scrollIntoView({ block: 'center', behavior: 'instant' });
+      // The scroll listener shows the card before the next frame
+      frame = requestAnimationFrame(() => card.focus({ preventScroll: true }));
+    } else {
+      card.focus({ preventScroll: true });
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      if (opener.isConnected && (!document.activeElement || document.activeElement === document.body || card.contains(document.activeElement))) {
+        onReturnFocus(opener);
+      }
+    };
+  }, [open.sheet, open.mode, open.keyboard, open.anchor, onReturnFocus]);
 
   const title = entity ? entity.name : note.quote;
 
@@ -292,6 +315,7 @@ export default function NoteCard({ id, note, entity, plate, art, open, onClose, 
       id={id}
       role="dialog"
       aria-label={title}
+      tabIndex={-1}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       style={{ visibility: 'hidden' }}

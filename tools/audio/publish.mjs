@@ -9,6 +9,7 @@
  *   node tools/audio/publish.mjs --only inferno:10 --push         commit and push, which deploys
  *   node tools/audio/publish.mjs --only inferno:10 --verify       compare the live site with public/
  *   Add --message "..." to set the commit message.
+ *   Add --force to overwrite uncommitted changes in the target public/ files. Staged changes still block publishing.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -58,6 +59,12 @@ async function main() {
 
   const staged = git('diff', '--cached', '--name-only');
   if (staged) throw new Error(`Other changes are already staged, so a commit would include them:\n${staged}`);
+  const targets = cantos.flatMap(([cantica, n]) => {
+    const { liveMp3, liveTimings } = cantoPaths(cantica, n);
+    return [relative(liveMp3), relative(liveTimings)];
+  });
+  const dirty = git('status', '--porcelain', '--', ...targets);
+  if (dirty && !args.includes('--force')) throw new Error(`Target public/ files have uncommitted changes. Nothing was published. Use --force to overwrite them:\n${dirty}`);
   if (!checkCantos(list)) throw new Error('The check failed. Nothing was published.');
 
   const dryRun = args.includes('--dry-run');

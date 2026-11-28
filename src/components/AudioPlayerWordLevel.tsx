@@ -291,7 +291,9 @@ function NarrationPlayer({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const target = e.target instanceof Element ? e.target : null;
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (/^[jkl]$/i.test(e.key) && !target?.closest('[data-reading-area], [data-audio-player]')) return;
       switch (e.key) {
         case ' ':
           // Space presses a focused button or link itself
@@ -587,10 +589,10 @@ function NarrationPlayer({
         </div>
 
         <div className="max-w-4xl mx-auto px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <span className="sr-only" role="status">{countdown !== null && next ? `${nextLabel} will start in ${AUDIO.NEXT_CANTO_COUNTDOWN} seconds` : ''}</span>
           {/* Moving on to the next canto */}
           {countdown !== null && next && (
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pb-3 text-sm">
-              <span className="sr-only" role="status">{nextLabel} will start in {AUDIO.NEXT_CANTO_COUNTDOWN} seconds</span>
               <span className="text-foreground/80" aria-hidden="true">
                 Next: {nextLabel} in <span className="font-mono tabular-nums">{countdown}</span>
               </span>

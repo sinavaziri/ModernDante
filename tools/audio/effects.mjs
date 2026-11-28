@@ -38,12 +38,17 @@ function loudness(file) {
 
 if (args.includes('--sounds')) {
   const prompts = readJson(path.join(ROOT, 'data', 'summary-effects.json')).sounds;
-  fs.mkdirSync(LIVE, { recursive: true });
   const used = new Set(Object.values(data.cantos).flat().map(e => e.bed ?? e.cue).filter(Boolean));
+  const missing = [...used].filter(name => !prompts[name] || !fs.existsSync(path.join(SFX, `${name}.mp3`)));
+  if (missing.length) {
+    console.error(`FAIL Sounds used by canto plans have no source: ${missing.join(', ')}. Generate them in scripts/narrations_v4/sfx/ before publishing.`);
+    process.exit(1);
+  }
+  fs.mkdirSync(LIVE, { recursive: true });
   for (const [name, { loop }] of Object.entries(prompts)) {
     const source = path.join(SFX, `${name}.mp3`);
     if (!fs.existsSync(source)) {
-      console.log(`${name}: not generated yet`);
+      console.warn(`${name}: not generated yet (unused, not published)`);
       continue;
     }
     data.sounds[name] = { loop: !!loop, lufs: loudness(source) };

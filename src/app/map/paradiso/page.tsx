@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import JourneyMapPage from '@/components/JourneyMapPage';
 
 export const metadata: Metadata = {
-  title: 'Map of Paradise | The Divine Comedy',
+  title: 'Map of Paradise',
   description: "The ten heavens of Dante's Paradiso from the Moon to the Empyrean, on one map with Hell and Purgatory.",
 };
 

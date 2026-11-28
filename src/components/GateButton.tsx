@@ -16,7 +16,7 @@ export default function GateButton({ href, children }: { href: string; children:
         src="/images/gate-of-hell-plain.webp"
         width={560}
         height={710}
-        alt="A stone gateway cut into rock, with an inscription above it"
+        alt=""
         className={`block dark:hidden ${SHARED}`}
       />
       <img src="/images/gate-of-hell-plain-dark.webp" width={560} height={713} alt="" aria-hidden className={`hidden dark:block ${SHARED}`} />

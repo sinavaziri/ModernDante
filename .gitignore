@@ -64,6 +64,7 @@ next-env.d.ts
 # misc generated files
 *.mp3
 !public/**/*.mp3
+# Generated listen and review pages stay local.
 *.html
 !public/**/*.html
 

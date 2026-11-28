@@ -6,7 +6,7 @@ import { getPlateImage } from '@/lib/image-mappings';
 import { getStartHere } from '@/lib/start-here';
 
 export const metadata = {
-  title: 'Start here | The Divine Comedy',
+  title: 'Start here',
   description: 'What the Divine Comedy is, what this site adds to it, and how to read and listen.',
 };
 
@@ -84,7 +84,7 @@ export default function StartPage() {
           )}
 
           <Link href="/inferno/1" className="group mt-12 block overflow-hidden rounded-sm border border-border/40 shadow-sm">
-            <img src={plate.src} srcSet={plate.srcSet} sizes="(min-width: 768px) 42rem, 100vw" alt="" className="aspect-[3/2] w-full object-cover object-[center_75%]" />
+            <img src={plate.src} width={plate.width} height={plate.height} srcSet={plate.srcSet} sizes="(min-width: 768px) 42rem, 100vw" alt="" className="aspect-[3/2] w-full object-cover object-[center_75%]" />
             <span className="flex items-baseline justify-between gap-4 bg-card px-5 py-4">
               <span className="font-serif text-xl text-foreground">Inferno, Canto I</span>
               <span className="font-sans text-sm text-primary underline-offset-4 group-hover:underline">Begin reading</span>

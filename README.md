@@ -7,7 +7,7 @@ Dante's Divine Comedy in plain modern English, with Gustave Doré's engravings i
 - **Complete work**: All 100 cantos (Inferno, Purgatorio, Paradiso), rewritten from Longfellow's translation
 - **Illustrations**: Doré's 135 engravings, colorized, in each canto and in a gallery
 - **Narration**: Every canto read aloud, highlighted word by word; click any word to play from it
-- **Notes**: An on/off switch for notes on people, places and ideas (Inferno I and IV so far)
+- **Notes**: An on/off switch for notes on people, places and ideas in all 100 cantos (34 Inferno, 33 Purgatorio, 33 Paradiso)
 - **Dark mode**: Follows the device, with a switch in the header
 - **Static site**: Next.js static export, no server
 

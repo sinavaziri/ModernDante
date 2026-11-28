@@ -4,12 +4,12 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Navigation from '@/components/Navigation';
 import { toRoman } from '@/lib/canticas';
-import { getAllPlates, getPlateImage, titleCase, type PlateData } from '@/lib/image-mappings';
+import { titleCase, type PlateData, type PlateImage } from '@/lib/image-helpers';
 import { lightboxFocus } from '@/lib/lightbox-focus';
 
 type Cantica = 'all' | 'inferno' | 'purgatorio' | 'paradiso';
 
-type ImageItem = PlateData;
+type ImageItem = PlateData & { picture: PlateImage };
 
 const canticaColors = {
   inferno: 'from-red-900/80 to-red-950/90',
@@ -25,26 +25,26 @@ const canticaLabels = {
 
 const SWIPE_THRESHOLD = 48;
 
-export default function GalleryClient() {
+export default function GalleryClient({ plates }: { plates: ImageItem[] }) {
   const [activeFilter, setActiveFilter] = useState<Cantica>('all');
   const [selectedImage, setSelectedImage] = useState<ImageItem | null>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const images = useMemo(() => {
-    return getAllPlates().filter(
+    return plates.filter(
       (img) => activeFilter === 'all' || img.cantica === activeFilter
     );
-  }, [activeFilter]);
+  }, [activeFilter, plates]);
 
   const counts = useMemo(() => {
-    const all = getAllPlates();
+    const all = plates;
     return {
       all: all.length,
       inferno: all.filter((img) => img.cantica === 'inferno').length,
       purgatorio: all.filter((img) => img.cantica === 'purgatorio').length,
       paradiso: all.filter((img) => img.cantica === 'paradiso').length,
     };
-  }, []);
+  }, [plates]);
 
   const navigateImage = useCallback((direction: 'prev' | 'next') => {
     if (!selectedImage) return;
@@ -56,6 +56,14 @@ export default function GalleryClient() {
       : (currentIndex - 1 + images.length) % images.length;
     setSelectedImage(images[newIndex]);
   }, [selectedImage, images]);
+
+  const lightboxOpen = selectedImage !== null;
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [lightboxOpen]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -78,7 +86,10 @@ export default function GalleryClient() {
   }, [selectedImage, navigateImage]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length !== 1) return;
+    if (e.touches.length !== 1) {
+      swipeStart.current = null;
+      return;
+    }
     swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
 
@@ -153,7 +164,7 @@ export default function GalleryClient() {
               >
                 <div className="relative aspect-[3/4] overflow-hidden rounded-sm bg-muted border border-border hover:border-primary/50 transition-all duration-500 shadow-sm hover:shadow-xl">
                   <img
-                    src={getPlateImage(image.imageNumber).small}
+                    src={image.picture.small}
                     alt={titleCase(image.title)}
                     loading="lazy"
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -216,7 +227,7 @@ export default function GalleryClient() {
                 >
                   <div className="relative h-[46vh] lg:h-[80vh] w-full">
                     <img
-                      src={getPlateImage(selectedImage.imageNumber).src}
+                      src={selectedImage.picture.src}
                       alt={titleCase(selectedImage.title)}
                       className="absolute inset-0 h-full w-full object-contain"
                     />

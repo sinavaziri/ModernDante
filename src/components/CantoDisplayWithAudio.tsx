@@ -6,7 +6,7 @@ import type { Canto } from '@/lib/cantos';
 import CantoMapMarker from '@/components/CantoMapMarker';
 import { getInfernoLevelsForCanto } from '@/lib/inferno-map';
 import { getRealmLevelsForCanto } from '@/lib/realm-maps';
-import { getImagesForCanto, getPlateImage, titleCase, type ImageData } from '@/lib/image-mappings';
+import { titleCase, type ImageData, type PlateImage } from '@/lib/image-helpers';
 import { lightboxFocus } from '@/lib/lightbox-focus';
 import type { AudioTimingData } from '@/types/audio';
 import AudioPlayerWordLevel, { type NarrationControls } from './AudioPlayerWordLevel';
@@ -24,6 +24,8 @@ import { useNarrationHighlight, type FollowState } from '@/lib/useNarrationHighl
 
 interface CantoDisplayProps {
   canto: Canto;
+  images: ImageData[];
+  pictures: Record<number, PlateImage>;
   canticaName: string;
   cantica: Cantica;
   /** The canto's notes, or null for a canto without them */
@@ -52,26 +54,28 @@ type ContentBlock =
 // Lightbox Modal Component (same as before)
 function ImageLightbox({
   image,
+  picture,
   where,
   onClose
 }: {
   image: ImageData;
+  picture: PlateImage;
   /** The canto the plate illustrates, such as "Paradiso XXI", when it isn't the one being read */
   where?: string;
   onClose: () => void;
 }) {
-  const picture = getPlateImage(image.imageNumber);
   const several = image.lines.includes('–') || image.lines.includes('-') || image.lines.includes(',');
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', handleEscape);
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     return () => {
       document.removeEventListener('keydown', handleEscape);
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousOverflow;
     };
   }, [onClose]);
 
@@ -137,12 +141,13 @@ function ImageLightbox({
 // Inline Image Component
 function InlineImage({
   image,
+  picture,
   onClick
 }: {
   image: ImageData;
+  picture: PlateImage;
   onClick: () => void;
 }) {
-  const picture = getPlateImage(image.imageNumber);
   return (
     <figure
       className="group cursor-pointer transition-all duration-300 my-12 md:my-16 mx-auto max-w-2xl"
@@ -193,18 +198,24 @@ function InlineImage({
   );
 }
 
-export default function CantoDisplay({ canto, canticaName, cantica, notes, summary, effects }: CantoDisplayProps) {
+export default function CantoDisplay({ canto, images, pictures, canticaName, cantica, notes, summary, effects }: CantoDisplayProps) {
   const [selectedImage, setSelectedImage] = useState<{ image: ImageData; where?: string } | null>(null);
   const [timingData, setTimingData] = useState<AudioTimingData | null>(null);
+  const [timingFailed, setTimingFailed] = useState(false);
   const [follow, setFollow] = useState<FollowState | null>(null);
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
   const narrationRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<NarrationControls>(null);
   const notesOn = useSyncExternalStore(subscribeToNotes, getNotesOn, () => false) && !!notes;
   const [openNote, setOpenNote] = useState<OpenNote | null>(null);
+  const returningNoteFocus = useRef(false);
+  const returnNoteFocus = useCallback((anchor: HTMLElement) => {
+    returningNoteFocus.current = true;
+    anchor.focus({ preventScroll: true });
+    returningNoteFocus.current = false;
+  }, []);
   const noteTimer = useRef<number | undefined>(undefined);
 
-  const images = getImagesForCanto(cantica, canto.number);
   // Where an Inferno canto is in Hell, linked to the map
   const mapLevels = cantica === 'inferno' ? getInfernoLevelsForCanto(canto.number) : getRealmLevelsForCanto(cantica, canto.number);
 
@@ -213,9 +224,11 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
     async function loadTimingData() {
       try {
         const response = await fetch(`/audio-timings/${cantica}/${canto.number}.json`);
-        setTimingData(response.ok ? ((await response.json()) as AudioTimingData) : null);
+        if (!response.ok) throw new Error(`Timing request failed: ${response.status}`);
+        setTimingData((await response.json()) as AudioTimingData);
       } catch (error) {
         console.error('Failed to load word timing data:', error);
+        setTimingFailed(true);
       }
     }
     loadTimingData();
@@ -321,13 +334,13 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
   }, []);
 
   // Clicking or tapping a phrase pins its note open, and clicking it again closes it
-  const pinNote = useCallback((el: HTMLElement) => {
+  const pinNote = useCallback((el: HTMLElement, keyboard = false) => {
     window.clearTimeout(noteTimer.current);
     const index = Number(el.dataset.note);
     setOpenNote(current =>
       current?.index === index && current.mode === 'pinned'
         ? null
-        : { index, anchor: el, mode: 'pinned', sheet: !window.matchMedia(HOVER_QUERY).matches }
+        : { index, anchor: el, mode: 'pinned', sheet: !window.matchMedia(HOVER_QUERY).matches, keyboard }
     );
   }, []);
 
@@ -355,6 +368,7 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
 
   // Tabbing to a phrase previews its note, and Enter or Space pins it
   const handleNoteFocus = (e: React.FocusEvent) => {
+    if (returningNoteFocus.current) return;
     const el = noteAt(e.target);
     if (!el || !el.matches(':focus-visible')) return;
     window.clearTimeout(noteTimer.current);
@@ -371,7 +385,7 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
     if (!el || el !== e.target) return;
     // Also keeps Space from playing the narration
     e.preventDefault();
-    pinNote(el);
+    pinNote(el, true);
   };
 
   // Light up every piece of the open note's phrase, and point the phrase at its card
@@ -396,7 +410,9 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'a' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (!target?.closest('[data-reading-area], [data-audio-player]')) return;
+      if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
       e.preventDefault();
       changeNotesOn(!getNotesOn());
     };
@@ -445,7 +461,7 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
   }, [timedTokens, pinNote]);
 
   // The canto's first plate, or the site's icon of Dante for a canto without one
-  const artwork = images[0] ? getPlateImage(images[0].imageNumber).small : '/apple-icon.png';
+  const artwork = images[0] ? pictures[images[0].imageNumber].small : '/apple-icon.png';
 
 
   return (
@@ -453,6 +469,7 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
       {selectedImage && (
         <ImageLightbox
           image={selectedImage.image}
+          picture={pictures[selectedImage.image.imageNumber]}
           where={selectedImage.where}
           onClose={handleCloseLightbox}
         />
@@ -470,6 +487,7 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
           onViewPlate={viewPlate}
           open={openNote}
           onClose={closeNote}
+          onReturnFocus={returnNoteFocus}
           onPointerEnter={() => window.clearTimeout(noteTimer.current)}
           onPointerLeave={() => {
             if (openNote.mode === 'hover') noteTimer.current = window.setTimeout(() => setOpenNote(null), NOTE_CLOSE_DELAY);
@@ -477,7 +495,7 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
         />
       )}
 
-      <div className="min-h-screen bg-background transition-colors duration-500">
+      <div data-reading-area className="min-h-screen bg-background transition-colors duration-500">
         {/* Hero Header */}
         <div className="pt-24 pb-12 px-4 md:px-8 max-w-7xl mx-auto text-center">
           <span className="inline-block mb-3 text-lg italic text-primary">
@@ -494,6 +512,8 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
               {canto.subtitle}
             </p>
           )}
+
+          {timingFailed && <p className="mt-4 font-sans text-sm text-muted-foreground">The narration couldn&rsquo;t be loaded.</p>}
 
           {summary && <CantoSummaryPlayer summary={summary} narration={audioElement} />}
 
@@ -526,6 +546,7 @@ export default function CantoDisplay({ canto, canticaName, cantica, notes, summa
                   <InlineImage
                     key={`img-${idx}`}
                     image={block.data}
+                    picture={pictures[block.data.imageNumber]}
                     onClick={() => handleImageClick(block.data)}
                   />
                 );

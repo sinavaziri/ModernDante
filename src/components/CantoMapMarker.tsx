@@ -121,6 +121,7 @@ export default function CantoMapMarker({ cantica, levels, plain }: CantoMapMarke
           href={`${mapPath}#${levels[0].id}`}
           aria-label={`On the map: ${levels.map(level => nameOf(cantica, level)).join(', ')}`}
           tabIndex={passed ? 0 : -1}
+          aria-hidden={!passed}
           className={`fixed top-1/2 left-[calc(50%-36rem)] z-30 hidden w-32 -translate-y-1/2 transition-opacity duration-300 xl:block ${ring} ${
             passed ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}

@@ -69,13 +69,15 @@ export default function CantoSummaryPlayer({ summary, narration = null, label = 
         onPause={() => setPlaying(false)}
         onEnded={() => setTime(0)}
         onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
-        onLoadedMetadata={e => setLength(e.currentTarget.duration)}
+        onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) setLength(e.currentTarget.duration); }}
       />
 
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         <button
           type="button"
           onClick={toggle}
+          aria-expanded={words ? open : undefined}
+          aria-controls={words ? panel : undefined}
           aria-label={playing ? `Pause: ${label}` : `Play: ${label}`}
           className="inline-flex items-center gap-3 rounded-full border border-border py-2 pl-2 pr-5 font-sans text-sm text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -117,8 +119,8 @@ export default function CantoSummaryPlayer({ summary, narration = null, label = 
 
       {failed && <p className="mt-3 font-sans text-sm text-muted-foreground">The recording couldn&rsquo;t be played. Check your connection and press play again.</p>}
 
-      {open && (
-        <div id={panel} className="mt-5 space-y-3 border-l-2 border-primary/30 pl-5 text-left font-serif text-base leading-relaxed text-foreground/90">
+      {words && (
+        <div hidden={!open} id={panel} className="mt-5 space-y-3 border-l-2 border-primary/30 pl-5 text-left font-serif text-base leading-relaxed text-foreground/90">
           {summary.paragraphs.map((paragraph, i) => (
             <p key={i}>{paragraph}</p>
           ))}
