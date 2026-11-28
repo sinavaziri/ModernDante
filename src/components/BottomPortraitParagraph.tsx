@@ -23,9 +23,11 @@ export default function BottomPortraitParagraph({ picture, children }: { picture
       gap.style.height = '0px';
       if (getComputedStyle(gap).display === 'none') return;
       const style = getComputedStyle(p);
-      const line = parseFloat(style.lineHeight);
+      const fontSize = parseFloat(style.fontSize) || 16;
+      const parsedLine = parseFloat(style.lineHeight);
+      const line = Number.isFinite(parsedLine) && parsedLine > 0 ? parsedLine : fontSize * 1.2;
       // Leave the picture's foot on the last line's baseline, not at the very bottom of the line box
-      const lift = parseFloat(style.fontSize) * 0.6;
+      const lift = fontSize * 0.6;
       const picture = box.offsetHeight;
       // The text's height moves in whole lines as the picture moves down, so there is no formula for the right
       // spot. Try the picture one line lower at a time and keep the spot where its foot is nearest the last line.

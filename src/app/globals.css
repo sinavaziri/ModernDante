@@ -348,10 +348,17 @@ body:has([data-audio-player]) .site-footer {
     transition: none;
   }
 
+  .animate-fade-in,
+  .animate-lightbox-in,
+  .animate-lightbox-content,
   .animate-follow-in,
   .animate-note-fade,
   .animate-note-sheet {
     animation: none;
+  }
+
+  .animate-lightbox-content {
+    opacity: 1;
   }
 
   .note-mark {

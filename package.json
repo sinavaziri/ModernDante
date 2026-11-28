@@ -17,7 +17,8 @@
     "notes:check": "node --experimental-strip-types --no-warnings tools/notes/check.mjs",
     "images:plates": "node tools/images/make-plate-images.mjs",
     "images:carousel": "node tools/images/make-carousel-images.mjs",
-    "images:notes": "node tools/images/make-note-images.mjs",    "images:icons": "node tools/images/make-icons.mjs"
+    "images:notes": "node tools/images/make-note-images.mjs",
+    "images:icons": "node tools/images/make-icons.mjs"
   },
   "keywords": [],
   "author": "",

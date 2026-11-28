@@ -38,6 +38,7 @@ export default function CantoSummaryPlayer({ summary, narration = null, label = 
 
   useEffect(() => {
     onAudio?.(audio.current);
+    return () => onAudio?.(null);
   }, [onAudio]);
 
   const toggle = () => {

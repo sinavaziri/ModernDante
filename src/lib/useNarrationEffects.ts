@@ -31,16 +31,49 @@ export function useNarrationEffects(audio: HTMLAudioElement | null, effects: Nar
 
     let context: AudioContext | null = null;
     let closed = false;
+    let waitingForGesture = false;
     const buffers = new Map<string, Promise<AudioBuffer | null>>();
     let bed: { name: string; source: AudioBufferSourceNode; gain: GainNode } | null = null;
     let wanted: string | null = null;
     let lastTime = audio.currentTime;
 
-    // Browsers only let sound start from a tap or key press, so the context is made or woken in one
+    const removeGestureWake = () => {
+      if (!waitingForGesture) return;
+      waitingForGesture = false;
+      document.removeEventListener('pointerdown', resumeOnGesture, true);
+      document.removeEventListener('keydown', resumeOnGesture, true);
+    };
+
+    const resumeOnGesture = () => {
+      if (!context || audio.paused || audio.ended) return removeGestureWake();
+      if (context.state === 'suspended') {
+        void context.resume().then(() => {
+          if (context?.state === 'running') removeGestureWake();
+        }).catch(() => {});
+      } else {
+        removeGestureWake();
+      }
+    };
+
+    const addGestureWake = () => {
+      if (waitingForGesture) return;
+      waitingForGesture = true;
+      document.addEventListener('pointerdown', resumeOnGesture, true);
+      document.addEventListener('keydown', resumeOnGesture, true);
+    };
+
+    // Browsers only let sound start from a tap or key press; only create the context once playback begins
     const wake = () => {
       try {
         context ??= new Context();
-        if (context.state === 'suspended') void context.resume().catch(() => {});
+        if (context.state === 'suspended') {
+          addGestureWake();
+          void context.resume().then(() => {
+            if (context?.state === 'running') removeGestureWake();
+          }).catch(() => {});
+        } else {
+          removeGestureWake();
+        }
       } catch {
         context = null;
       }
@@ -117,6 +150,7 @@ export function useNarrationEffects(audio: HTMLAudioElement | null, effects: Nar
         if (name) void startBed(name);
       }
 
+      if (!playing) removeGestureWake();
       if (playing && time > lastTime && time - lastTime < SEEK_GAP) {
         for (const cue of effects.cues) {
           if (cue.t > lastTime && cue.t <= time && effects.sounds[cue.sound]) void playCue(cue.sound);
@@ -127,15 +161,12 @@ export function useNarrationEffects(audio: HTMLAudioElement | null, effects: Nar
 
     const events = ['play', 'playing', 'pause', 'ended', 'seeked', 'timeupdate'] as const;
     events.forEach(event => audio.addEventListener(event, sync));
-    document.addEventListener('pointerdown', wake, true);
-    document.addEventListener('keydown', wake, true);
     sync();
 
     return () => {
       closed = true;
+      removeGestureWake();
       events.forEach(event => audio.removeEventListener(event, sync));
-      document.removeEventListener('pointerdown', wake, true);
-      document.removeEventListener('keydown', wake, true);
       void context?.close().catch(() => {});
     };
   }, [audio, effects, on]);

@@ -90,7 +90,15 @@ async function main() {
   log(`Committed ${git('rev-parse', '--short', 'HEAD')}: ${git('diff', '--stat', 'HEAD~1', 'HEAD').split('\n').pop().trim()}`);
 
   if (args.includes('--push')) {
-    git('push', 'origin', 'HEAD:main');
+    const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+    if (branch !== 'main') {
+      throw new Error(`Refusing to push from branch "${branch}". Switch to main before using --push.`);
+    }
+    const dirtyVoices = git('status', '--porcelain', '--', 'data/voices.json');
+    if (dirtyVoices) {
+      log('Warning: data/voices.json has uncommitted changes that were not included in this commit.');
+    }
+    git('push', 'origin', 'main');
     log('Pushed. When Vercel finishes, confirm with --verify, then listen on the live page.');
   } else {
     log('Not pushed. Add --push to deploy.');

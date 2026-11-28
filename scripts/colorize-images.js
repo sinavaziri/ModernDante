@@ -1,7 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
-process.loadEnvFile(process.env.ENV_FILE || '.env.local');
+const envFile = process.env.ENV_FILE || '.env.local';
+if (fs.existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+}
 
 // Colorize Doré engravings with OpenAI's image edit endpoint.
 // Usage:

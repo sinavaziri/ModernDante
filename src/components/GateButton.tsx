@@ -5,7 +5,6 @@ const SHARED = 'w-44 transition-[filter] duration-300 group-hover:brightness-115
 /**
  * The home page's way in: a plain stone gateway drawn after Doré's own Gate of Hell.
  * The light theme shows it in ink on the page; the dark theme shows the same drawing in pale line on dark.
- * (RodinGateButton is the earlier version, with doors that open and a walk through them.)
  */
 export default function GateButton({ href, children }: { href: string; children: React.ReactNode }) {
   return (

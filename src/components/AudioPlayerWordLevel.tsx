@@ -577,7 +577,7 @@ function NarrationPlayer({
           {previewTime !== null && (
             <div
               className="pointer-events-none absolute bottom-full -translate-x-1/2 w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-lg"
-              style={{ left: `clamp(min(9rem, 50% - 1rem), ${(previewTime / duration) * 100}%, max(100% - 9rem, 50% + 1rem))` }}
+              style={{ left: `clamp(min(9rem, 50% - 1rem), ${duration > 0 ? (previewTime / duration) * 100 : 0}%, max(100% - 9rem, 50% + 1rem))` }}
             >
               <span className="font-mono">{formatTime(previewTime)}</span>
               {previewSegment && <span className="opacity-75"> &middot; {speakerLabel(previewSegment.speaker)}</span>}

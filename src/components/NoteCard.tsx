@@ -125,10 +125,28 @@ export default function NoteCard({ id, note, entity, plate, art, open, onClose, 
     };
   }, [open.mode, open.sheet, onClose]);
 
-  // A sheet takes focus, so a screen reader announces it
+  // A sheet takes focus, traps Tab inside it, and returns focus to its phrase when closed
   useEffect(() => {
-    if (open.sheet) cardRef.current?.focus({ preventScroll: true });
-  }, [open.sheet]);
+    const sheet = cardRef.current;
+    if (!open.sheet || !sheet) return;
+    const opener = open.anchor;
+    sheet.focus({ preventScroll: true });
+    const keepTabInside = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      const stops = [...sheet.querySelectorAll<HTMLElement>('a[href], button')].filter(el => el.getClientRects().length > 0);
+      const index = stops.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? (index <= 0 ? stops.length - 1 : index - 1) : (index + 1) % stops.length;
+      stops[next]?.focus();
+    };
+    document.addEventListener('keydown', keepTabInside);
+    return () => {
+      document.removeEventListener('keydown', keepTabInside);
+      if (opener.isConnected && (!document.activeElement || document.activeElement === document.body || sheet.contains(document.activeElement))) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [open.sheet, open.anchor]);
 
   const title = entity ? entity.name : note.quote;
 
@@ -253,6 +271,7 @@ export default function NoteCard({ id, note, entity, plate, art, open, onClose, 
           ref={cardRef}
           id={id}
           role="dialog"
+          aria-modal="true"
           aria-label={title}
           tabIndex={-1}
           className="fixed inset-x-0 bottom-0 z-[61] mx-auto max-w-2xl max-h-[70vh] overflow-y-auto rounded-t-2xl bg-note font-sans text-note-foreground px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl outline-none animate-note-sheet"

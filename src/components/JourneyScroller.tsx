@@ -60,6 +60,8 @@ const CLOSE_UP = 3.2;
 const MOVES = { zoom: 0.3, dive: 0.62 };
 /** The scroll the turn takes up, and how far past the foot of Hell the page scrolls before it begins, in view heights */
 const TURN = { length: 2.2, pause: 0.25 };
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const prefersReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp = (n: number, low: number, high: number) => Math.min(Math.max(n, low), high);
 
@@ -85,7 +87,7 @@ export default function JourneyScroller({ start, descent, climb, underIce: under
     if (!outer.current || !stage.current) return;
     const pinnedAt = parseFloat(getComputedStyle(stage.current).top) || 0;
     const top = outer.current.getBoundingClientRect().top + window.scrollY - pinnedAt + p;
-    window.scrollTo({ top, behavior });
+    window.scrollTo({ top, behavior: prefersReducedMotion() ? 'instant' : behavior });
   }, []);
 
   /** How far along the journey an element is in the middle of the view */
@@ -134,10 +136,11 @@ export default function JourneyScroller({ start, descent, climb, underIce: under
     const closeup = hell.querySelector<SVGImageElement>('[data-closeup]');
 
     if (!m.turn) {
-      // No room to act the turn out: Hell gives way to the cavern
+      // No room to act the turn out, or reduced motion: Hell gives way to the cavern
       const shown = ease(clamp((t - 0.2) / 0.6, 0, 1));
       show(hell, 1 - shown, '');
       show(rest, shown, '');
+      if (underIce.current) show(underIce.current, 0, '');
       if (closeup) closeup.style.opacity = '0';
     } else {
       // The turn at the center of the earth, in three moves. The view closes in on Lucifer. It sinks
@@ -198,7 +201,7 @@ export default function JourneyScroller({ start, descent, climb, underIce: under
     const luciferEl = hellLeg.querySelector('a[href="#circle-9"] polygon');
     const cavernEl = climbing.querySelector('#way-out img');
     let turn: Measures['turn'] = null;
-    if (wide && underIce.current && luciferEl && cavernEl) {
+    if (wide && !prefersReducedMotion() && underIce.current && luciferEl && cavernEl) {
       const l = within(hellLeg, luciferEl);
       const cavern = within(climbing, cavernEl);
       const lucifer = { x: l.left + l.width / 2, y: l.top + l.height / 2 };
@@ -240,7 +243,13 @@ export default function JourneyScroller({ start, descent, climb, underIce: under
 
   /** Opens at the level in the address, or at the realm the page was asked for */
   const open = useCallback(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    const raw = window.location.hash.slice(1);
+    let id = raw;
+    try {
+      id = decodeURIComponent(raw);
+    } catch {
+      // Keep the raw hash if it contains an invalid percent-encoding
+    }
     const target = id ? document.getElementById(id) : null;
     travelTo(target ? whereIs(target) : stopAt(start), 'instant');
   }, [start, stopAt, travelTo, whereIs]);
@@ -257,20 +266,27 @@ export default function JourneyScroller({ start, descent, climb, underIce: under
       touched.current = true;
     };
     const onHash = () => open();
+    const onMotion = () => {
+      measure();
+      place();
+    };
     // Sizes settle as fonts load: until the visitor moves, stay at the place the page opened on
     const sizes = new ResizeObserver(() => {
       measure();
       if (!touched.current) open();
       place();
     });
+    const motion = window.matchMedia(REDUCED_MOTION);
     for (const el of [stage.current, descentLeg.current, climbLeg.current]) if (el) sizes.observe(el);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('hashchange', onHash);
+    motion.addEventListener('change', onMotion);
     for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(type, onTouch, { passive: true });
     return () => {
       sizes.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('hashchange', onHash);
+      motion.removeEventListener('change', onMotion);
       for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.removeEventListener(type, onTouch);
     };
   }, [measure, open, place]);

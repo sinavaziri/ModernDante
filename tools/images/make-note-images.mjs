@@ -31,7 +31,10 @@ const art = read('data/art.json');
 // Every plate named in the glossary or in any canto's notes
 const plates = new Set(Object.values(read('data/glossary.json')).flatMap(e => e.plate ?? []));
 const notesDir = path.join(ROOT, 'data', 'annotations');
-for (const cantica of fs.existsSync(notesDir) ? fs.readdirSync(notesDir) : []) {
+const canticas = fs.existsSync(notesDir)
+  ? fs.readdirSync(notesDir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name)
+  : [];
+for (const cantica of canticas) {
   for (const file of fs.readdirSync(path.join(notesDir, cantica)).filter(f => f.endsWith('.json'))) {
     for (const note of read(path.join('data', 'annotations', cantica, file))) {
       if (note.plate) plates.add(note.plate);
