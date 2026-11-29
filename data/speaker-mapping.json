@@ -925,7 +925,7 @@
         "number": 6,
         "title": "Canto VI",
         "subtitle": "The Third Circle: The Gluttonous. Cerberus. The Eternal Rain. Ciacco. Florence.",
-        "totalSegments": 23,
+        "totalSegments": 25,
         "segments": [
           {
             "id": 1,
@@ -1033,12 +1033,25 @@
             "estimatedSeconds": 25
           },
           {
-            "id": 15,
+            "id": 26,
             "speaker": "ciacco",
-            "text": "They're among the blacker souls,\" he said.\n\"Different sins drag them down to the bottom.\nIf you descend that far, you can see them.\nBut when you return to the sweet world,\nplease bring me back to others' memory.\nI'll tell you no more and answer nothing else.",
+            "text": "They're among the blacker souls,\"",
             "isDialogue": true,
-            "words": 48,
-            "estimatedSeconds": 20
+            "characterName": "ciacco"
+          },
+          {
+            "id": 27,
+            "speaker": "narrator",
+            "text": "he said.",
+            "isDialogue": false,
+            "characterName": "narrator"
+          },
+          {
+            "id": 28,
+            "speaker": "ciacco",
+            "text": "\"Different sins drag them down to the bottom.\nIf you descend that far, you can see them.\nBut when you return to the sweet world,\nplease bring me back to others' memory.\nI'll tell you no more and answer nothing else.",
+            "isDialogue": true,
+            "characterName": "ciacco"
           },
           {
             "id": 16,
