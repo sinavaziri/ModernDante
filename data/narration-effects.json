@@ -109,6 +109,11 @@
   "rumble": {
    "loop": false,
    "lufs": -21
+  },
+  "cerberus-roar": {
+   "loop": true,
+   "lufs": -13.9,
+   "boostDb": 5
   }
  },
  "cantos": {
@@ -167,8 +172,20 @@
     "bed": "rain"
    },
    {
+    "bed": "cerberus-roar",
+    "at": "Cerberus, that cruel and hideous monster"
+   },
+   {
     "cue": "cerberus",
     "at": "barks with three throats like a rabid dog"
+   },
+   {
+    "cue": "cerberus",
+    "at": "he opened all his mouths"
+   },
+   {
+    "bed": "rain",
+    "at": "fell silent, though the souls"
    }
   ],
   "inferno:7": [

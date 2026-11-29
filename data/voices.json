@@ -4,7 +4,8 @@
   "tags": {
     "narrator": "[measured, reflective storytelling]",
     "summary": "[measured, reflective storytelling]",
-    "dante": "[conversational, speaking directly to someone]"
+    "dante": "[conversational, speaking directly to someone]",
+    "ciacco": "[tearful, grieving, voice trembling]"
   },
   "fallback": {
     "male": "character",

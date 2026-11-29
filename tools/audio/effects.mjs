@@ -51,7 +51,8 @@ if (args.includes('--sounds')) {
       console.warn(`${name}: not generated yet (unused, not published)`);
       continue;
     }
-    data.sounds[name] = { loop: !!loop, lufs: loudness(source) };
+    // Keeps a hand-set boostDb; the rest is measured again.
+    data.sounds[name] = { ...data.sounds[name], loop: !!loop, lufs: loudness(source) };
     const live = path.join(LIVE, `${name}.mp3`);
     if (used.has(name)) fs.copyFileSync(source, live);
     else fs.rmSync(live, { force: true });

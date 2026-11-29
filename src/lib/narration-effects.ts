@@ -17,6 +17,8 @@ interface Sound {
   loop: boolean;
   /** Its loudness as generated, in LUFS */
   lufs: number;
+  /** Decibels above the usual level for its kind, for a sound the poem makes loud */
+  boostDb?: number;
 }
 
 type PlanEntry = { at?: string; offset?: number } & ({ bed: string | null } | { cue: string });
@@ -40,7 +42,7 @@ export function getNarrationEffects(cantica: Cantica, cantoNumber: number): Narr
     if (!sound || used[sound]) continue;
     const file = `audio-effects/${sound}.mp3`;
     if (!fs.existsSync(path.join(process.cwd(), 'public', file))) continue;
-    const target = sounds[sound].loop ? levels.bedLufs : levels.cueLufs;
+    const target = (sounds[sound].loop ? levels.bedLufs : levels.cueLufs) + (sounds[sound].boostDb ?? 0);
     used[sound] = { src: `/${file}`, gain: Math.round(10 ** ((target - sounds[sound].lufs) / 20) * 1000) / 1000 };
   }
   if (!Object.keys(used).length) return null;

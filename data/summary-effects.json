@@ -9,6 +9,7 @@
     "wails": {"seconds": 22, "loop": true, "prompt": "A vast crowd of people far away wailing, moaning and crying out in pain inside a huge dark cavern, echoing, with a low wind. No words, no music."},
     "rain": {"seconds": 20, "loop": true, "prompt": "Heavy cold rain and hail pouring steadily onto mud and puddles. No thunder, no music, no voices."},
     "cerberus": {"seconds": 4, "loop": false, "prompt": "A huge monstrous dog barking savagely three times, deep, echoing in a cavern."},
+    "cerberus-roar": {"seconds": 20, "loop": true, "prompt": "A gigantic three-headed beast growling, snarling and roaring continuously in a downpour, deep guttural roars overlapping from three throats, heavy rain and hail on mud. No music, no human voices."},
     "fire": {"seconds": 20, "loop": true, "prompt": "Flakes of fire drifting down onto hot sand: soft crackling and hissing embers, a low dry wind over a desert. No music, no voices."},
     "shore": {"seconds": 20, "loop": true, "prompt": "Ambience of a calm seashore just before dawn: small waves lapping gently on sand, a light breeze, very quiet. No birds, no music, no voices."},
     "garden": {"seconds": 20, "loop": true, "prompt": "Ambience of a peaceful garden at noon: a gentle breeze in the leaves, soft birdsong, a small stream nearby. No music, no voices."},
