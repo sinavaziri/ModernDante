@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAllCanticas, getCanticaInfo, getNextCanto, getPreviousCanto, toRoman, type Cantica } from '@/lib/canticas';
 import type { CantoListItem } from '@/lib/cantos';
+import { getCantoProgress, getCanticaStats, useJourneyProgress } from '@/lib/journey-progress';
 
 interface CantoSelectorProps {
   currentCantica: Cantica;
@@ -72,6 +73,7 @@ function CantoSelect({ id, value, onNavigate, children }: {
 export default function CantoSelector({ currentCantica, currentCanto, cantos }: CantoSelectorProps) {
   const router = useRouter();
   const canticas = getAllCanticas();
+  const journey = useJourneyProgress();
   const previous = getPreviousCanto(currentCantica, currentCanto);
   const next = getNextCanto(currentCantica, currentCanto);
 
@@ -92,13 +94,24 @@ export default function CantoSelector({ currentCantica, currentCanto, cantos }: 
                   key={currentCantica}
                   id="cantica-select"
                   value={currentCantica}
-                  onNavigate={value => router.push(`/${value}/1`)}
+                  onNavigate={value => {
+                    const target = getCanticaStats(journey, value as Cantica);
+                    const hasActivity = target.completed > 0 || target.isTargetInProgress;
+                    router.push(
+                      hasActivity
+                        ? `/${value}/${target.targetCanto}${target.isTargetInProgress ? '?resume=1' : ''}`
+                        : `/${value}/1`
+                    );
+                  }}
                 >
-                  {canticas.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.displayName}
-                    </option>
-                  ))}
+                  {canticas.map((c) => {
+                    const stats = getCanticaStats(journey, c.name);
+                    return (
+                      <option key={c.name} value={c.name}>
+                        {stats.completed > 0 ? `${c.displayName} (${stats.completed}/${stats.total})` : c.displayName}
+                      </option>
+                    );
+                  })}
                 </CantoSelect>
                 <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -120,11 +133,15 @@ export default function CantoSelector({ currentCantica, currentCanto, cantos }: 
                   value={currentCanto}
                   onNavigate={value => router.push(`/${currentCantica}/${value}`)}
                 >
-                  {cantos.map((canto) => (
-                    <option key={canto.number} value={canto.number}>
-                      {canto.title}
-                    </option>
-                  ))}
+                  {cantos.map((canto) => {
+                    const status = getCantoProgress(journey, currentCantica, canto.number)?.status;
+                    const prefix = status === 'completed' ? '✓ ' : status === 'in_progress' ? '· ' : '';
+                    return (
+                      <option key={canto.number} value={canto.number}>
+                        {prefix}{canto.title}
+                      </option>
+                    );
+                  })}
                 </CantoSelect>
                 <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -1,8 +1,18 @@
 'use client';
 
 import { Fragment, useState, useMemo, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { Cantica } from '@/lib/canticas';
+import Link from 'next/link';
+import { getCanticaInfo, getNextCanto, toRoman, type Cantica } from '@/lib/canticas';
 import type { Canto } from '@/lib/cantos';
+import { AUDIO, menuBottom } from '@/lib/constants';
+import {
+  getCantoProgress,
+  getJourneyProgress,
+  markCantoCompleted,
+  recordReadingPosition,
+  toggleCantoCompleted,
+  useJourneyProgress,
+} from '@/lib/journey-progress';
 import CantoMapMarker from '@/components/CantoMapMarker';
 import { getInfernoLevelsForCanto } from '@/lib/inferno-map';
 import { getRealmLevelsForCanto } from '@/lib/realm-maps';
@@ -206,7 +216,14 @@ export default function CantoDisplay({ canto, images, pictures, canticaName, can
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
   const narrationRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<NarrationControls>(null);
+  const endSentinelRef = useRef<HTMLDivElement>(null);
+  const engagedRef = useRef(false);
   const notesOn = useSyncExternalStore(subscribeToNotes, getNotesOn, () => false) && !!notes;
+  const journey = useJourneyProgress();
+  const cantoProgress = getCantoProgress(journey, cantica, canto.number);
+  const isCompleted = cantoProgress?.status === 'completed';
+  const [resumeDismissed, setResumeDismissed] = useState(false);
+  const nextCanto = useMemo(() => getNextCanto(cantica, canto.number), [cantica, canto.number]);
   const [openNote, setOpenNote] = useState<OpenNote | null>(null);
   const returningNoteFocus = useRef(false);
   const returnNoteFocus = useCallback((anchor: HTMLElement) => {
@@ -434,11 +451,142 @@ export default function CantoDisplay({ canto, images, pictures, canticaName, can
     () => modernContent.flatMap(b => (b.type === 'text' ? b.content : [])),
     [modernContent]
   );
+  const totalLines = lineTexts.length;
 
   const lineAt = useCallback((time: number) => {
     const index = findTokenAt(timedTokens, time);
     return index >= 0 ? lineTexts[timedTokens[index].line] ?? null : null;
   }, [timedTokens, lineTexts]);
+
+  const scrollToLine = useCallback((lineNumber: number) => {
+    const root = narrationRef.current;
+    if (!root || totalLines === 0) return;
+    const index = Math.max(0, Math.min(totalLines - 1, lineNumber - 1));
+    const el = root.querySelector<HTMLElement>(`[data-line="${index}"]`);
+    if (!el) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+  }, [totalLines]);
+
+  // If the reader arrived via a "Continue" link (?resume=1), smoothly restore their saved line
+  useEffect(() => {
+    if (totalLines === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('resume') !== '1') return;
+
+    params.delete('resume');
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    );
+
+    const saved = getCantoProgress(getJourneyProgress(), cantica, canto.number);
+    const frame = window.requestAnimationFrame(() => {
+      setResumeDismissed(true);
+      if (saved && saved.status !== 'completed' && saved.lastLine > 3) {
+        engagedRef.current = true;
+        scrollToLine(saved.lastLine);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [cantica, canto.number, totalLines, scrollToLine]);
+
+  // Track silent reading progress without overwriting the reader's main place on quick peeks
+  useEffect(() => {
+    if (totalLines === 0) return;
+    const root = narrationRef.current;
+    if (!root) return;
+
+    const currentVisibleLine = (): number => {
+      const top = menuBottom() + 48;
+      const lines = root.querySelectorAll<HTMLElement>('[data-line]');
+      for (const el of lines) {
+        if (el.getBoundingClientRect().bottom > top) {
+          return Number(el.dataset.line) + 1;
+        }
+      }
+      return totalLines;
+    };
+
+    const saveCurrentLine = () => {
+      if (!engagedRef.current) return;
+      const line = currentVisibleLine();
+      recordReadingPosition({ cantica, canto: canto.number, line, totalLines });
+    };
+
+    // Spending 5 seconds on the canto counts as reading it, even before scrolling
+    const engageTimer = window.setTimeout(() => {
+      engagedRef.current = true;
+      saveCurrentLine();
+    }, 5000);
+
+    let scrollTimer: number | undefined;
+    const onScroll = () => {
+      const line = currentVisibleLine();
+      if (line > 4) {
+        engagedRef.current = true;
+        setResumeDismissed(true);
+      }
+      if (!engagedRef.current || scrollTimer !== undefined) return;
+      scrollTimer = window.setTimeout(() => {
+        scrollTimer = undefined;
+        saveCurrentLine();
+      }, 1200);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', saveCurrentLine);
+    return () => {
+      window.clearTimeout(engageTimer);
+      window.clearTimeout(scrollTimer);
+      saveCurrentLine();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', saveCurrentLine);
+    };
+  }, [cantica, canto.number, totalLines]);
+
+  // Reaching the foot of the poem after scrolling down marks the canto as read
+  useEffect(() => {
+    const sentinel = endSentinelRef.current;
+    if (!sentinel || totalLines === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return;
+        if (window.scrollY < 200) return;
+        engagedRef.current = true;
+        setResumeDismissed(true);
+        markCantoCompleted(cantica, canto.number, totalLines);
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [cantica, canto.number, totalLines]);
+
+  const handleAudioProgress = useCallback((time: number, duration: number) => {
+    engagedRef.current = true;
+    setResumeDismissed(true);
+    const keepAudio = time > AUDIO.RESUME_MARGIN && time < duration - AUDIO.RESUME_MARGIN ? time : undefined;
+    const tokenIndex = findTokenAt(timedTokens, time);
+    const line = tokenIndex >= 0 ? timedTokens[tokenIndex].line + 1 : 1;
+    recordReadingPosition({
+      cantica,
+      canto: canto.number,
+      line,
+      totalLines,
+      audioTime: keepAudio,
+    });
+  }, [cantica, canto.number, timedTokens, totalLines]);
+
+  const handleAudioComplete = useCallback(() => {
+    engagedRef.current = true;
+    setResumeDismissed(true);
+    markCantoCompleted(cantica, canto.number, totalLines);
+  }, [cantica, canto.number, totalLines]);
+
+  const showResumePill = !resumeDismissed && cantoProgress?.status === 'in_progress' && cantoProgress.lastLine > 6;
 
   // Clicking a word plays the narration from that word, and clicking a noted phrase opens its note.
   // Selecting text to copy it does neither.
@@ -524,6 +672,34 @@ export default function CantoDisplay({ canto, images, pictures, canticaName, can
               <NotesToggle on={notesOn} onChange={changeNotesOn} />
             </div>
           )}
+
+          {showResumePill && cantoProgress && (
+            <div className="mt-6 flex justify-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 font-sans text-sm text-foreground shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    engagedRef.current = true;
+                    setResumeDismissed(true);
+                    scrollToLine(cantoProgress.lastLine);
+                  }}
+                  className="text-primary hover:underline underline-offset-2"
+                >
+                  Pick up at line {cantoProgress.lastLine}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResumeDismissed(true)}
+                  aria-label="Dismiss resume prompt"
+                  className="ml-1 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Main Content */}
@@ -571,6 +747,53 @@ export default function CantoDisplay({ canto, images, pictures, canticaName, can
                </div>
             )}
           </div>
+
+          {totalLines > 0 && (
+            <>
+              <div ref={endSentinelRef} className="h-px w-full" aria-hidden="true" />
+              <div className="mt-16 pt-8 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4 font-sans text-sm">
+                <button
+                  type="button"
+                  aria-pressed={isCompleted}
+                  onClick={() => toggleCantoCompleted(cantica, canto.number, totalLines)}
+                  className={`inline-flex items-center gap-2 rounded-sm border px-3.5 py-2 transition-colors ${
+                    isCompleted
+                      ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
+                      : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  {isCompleted ? 'Canto read' : 'Mark canto read'}
+                </button>
+
+                {nextCanto ? (
+                  <Link
+                    href={`/${nextCanto.cantica}/${nextCanto.number}`}
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-background px-4 py-2 text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                  >
+                    <span>
+                      Next:{' '}
+                      {nextCanto.cantica === cantica
+                        ? `Canto ${toRoman(nextCanto.number)}`
+                        : `${getCanticaInfo(nextCanto.cantica)?.displayName}, Canto ${toRoman(nextCanto.number)}`}
+                    </span>
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/map"
+                    className="inline-flex items-center gap-1.5 text-primary hover:underline underline-offset-4"
+                  >
+                    View your journey on the Map
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -585,6 +808,8 @@ export default function CantoDisplay({ canto, images, pictures, canticaName, can
         follow={follow}
         lineAt={lineAt}
         effects={effects}
+        onProgress={handleAudioProgress}
+        onComplete={handleAudioComplete}
       />
     </>
   );

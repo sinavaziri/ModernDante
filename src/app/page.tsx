@@ -1,12 +1,24 @@
-import Link from 'next/link';
 import Navigation from '@/components/Navigation';
-import GateButton from '@/components/GateButton';
 import HeroCarousel from '@/components/HeroCarousel';
+import { HomeCanticaGrid, HomeJourneyGate, type HomeCanticaItem } from '@/components/HomeJourney';
 import { getAllCanticas } from '@/lib/canticas';
 import { getCanticaPlate, getCarouselSlides } from '@/lib/image-mappings';
 
+const DESCRIPTIONS = {
+  inferno: 'Descend through the nine circles of Hell.',
+  purgatorio: 'Ascend the mountain of purification.',
+  paradiso: 'Rise through the celestial spheres.',
+} as const;
+
 export default function HomePage() {
-  const canticas = getAllCanticas();
+  const canticaItems: HomeCanticaItem[] = getAllCanticas().map((cantica) => {
+    const plate = getCanticaPlate(cantica.name);
+    return {
+      cantica,
+      description: DESCRIPTIONS[cantica.name],
+      plate: { src: plate.src, srcSet: plate.srcSet },
+    };
+  });
 
   return (
     <>
@@ -28,7 +40,7 @@ export default function HomePage() {
 
                 {/* Title, author and gate share one centre line, like a title page */}
                 <div className="flex justify-center pt-2">
-                  <GateButton href="/start">Enter here</GateButton>
+                  <HomeJourneyGate />
                 </div>
               </div>
 
@@ -42,39 +54,7 @@ export default function HomePage() {
 
         {/* Canticas: each plate at full strength, with its text on the page below */}
         <div id="canticas" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-border">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8">
-            {canticas.map((cantica) => {
-              const plate = getCanticaPlate(cantica.name);
-              return (
-                <Link key={cantica.name} href={`/${cantica.name}/1`} className="group block">
-                  <div className="aspect-[4/5] overflow-hidden rounded-sm border border-border/40 bg-muted shadow-sm">
-                    <img
-                      src={plate.src}
-                      width={640}
-                      height={800}
-                      srcSet={plate.srcSet}
-                      sizes="(min-width: 768px) 33vw, 100vw"
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <h2 className="mt-5 text-3xl font-bold text-foreground group-hover:text-primary transition-colors">
-                    {cantica.displayName}
-                  </h2>
-                  <p className="mt-2 text-muted-foreground leading-relaxed">
-                    {cantica.name === 'inferno' && 'Descend through the nine circles of Hell.'}
-                    {cantica.name === 'purgatorio' && 'Ascend the mountain of purification.'}
-                    {cantica.name === 'paradiso' && 'Rise through the celestial spheres.'}
-                  </p>
-                  <div className="mt-3 flex items-baseline justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">{cantica.totalCantos} cantos</span>
-                    <span className="text-primary group-hover:underline underline-offset-4">Read {cantica.displayName}</span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+          <HomeCanticaGrid items={canticaItems} />
         </div>
       </main>
     </>

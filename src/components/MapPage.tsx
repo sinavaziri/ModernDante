@@ -1,6 +1,5 @@
-import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
-import { toRoman } from '@/lib/canticas';
+import { MapCantoLinks, MapLevelBadge } from '@/components/MapJourneyStatus';
 import { LEVEL_WORD, type MapLevel } from '@/lib/realm-maps';
 
 // The pieces of the map page: its heading, and one realm's map with its levels and the cantos that
@@ -10,21 +9,6 @@ import { LEVEL_WORD, type MapLevel } from '@/lib/realm-maps';
 type Realm = keyof typeof LEVEL_WORD;
 
 const REALM_NAME: Record<Realm, string> = { inferno: 'Inferno', purgatorio: 'Purgatorio', paradiso: 'Paradiso' };
-
-const cantoLinkClass =
-  'rounded-sm px-1.5 py-0.5 tabular-nums text-primary underline decoration-primary/30 underline-offset-2 hover:bg-muted hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-function CantoLinks({ realm, name, cantos }: { realm: Realm; name: string; cantos: number[] }) {
-  return (
-    <>
-      {cantos.map(canto => (
-        <Link key={canto} href={`/${realm}/${canto}`} aria-label={`${name}, Canto ${canto}`} className={cantoLinkClass}>
-          {toRoman(canto)}
-        </Link>
-      ))}
-    </>
-  );
-}
 
 interface MapBlockProps {
   realm: Realm;
@@ -74,7 +58,7 @@ export function MapBlock({ realm, levels, spans, widthRatio, joinBelow, joinAbov
           const span = spans[level.id];
           const cantos = (
             <>
-              {level.cantos.length > 1 ? 'Cantos' : 'Canto'} <CantoLinks realm={realm} name={name} cantos={level.cantos} />
+              {level.cantos.length > 1 ? 'Cantos' : 'Canto'} <MapCantoLinks realm={realm} name={name} cantos={level.cantos} />
             </>
           );
           const parts = level.parts && (
@@ -84,7 +68,7 @@ export function MapBlock({ realm, levels, spans, widthRatio, joinBelow, joinAbov
                   <span className="text-foreground">{part.name}:</span>
                   <span>{part.who}</span>
                   <span className="-ml-0.5">
-                    <CantoLinks realm={realm} name={name} cantos={part.cantos} />
+                    <MapCantoLinks realm={realm} name={name} cantos={part.cantos} />
                   </span>
                 </li>
               ))}
@@ -112,7 +96,10 @@ export function MapBlock({ realm, levels, spans, widthRatio, joinBelow, joinAbov
                   </p>
                 )}
                 <div className="xl:flex xl:items-baseline xl:justify-between xl:gap-4">
-                  <h2 className="font-serif text-xl leading-snug text-foreground sm:text-2xl xl:text-xl xl:leading-tight">{level.name}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-serif text-xl leading-snug text-foreground sm:text-2xl xl:text-xl xl:leading-tight">{level.name}</h2>
+                    <MapLevelBadge realm={realm} cantos={level.cantos} />
+                  </div>
                   {!level.parts && <p className="hidden shrink-0 font-sans text-xs text-muted-foreground xl:block">{cantos}</p>}
                 </div>
                 <p className="mt-0.5 font-sans text-sm text-foreground/80 xl:mt-0 xl:text-[13px] xl:leading-snug">{level.what}</p>
@@ -145,11 +132,12 @@ export function MapBlock({ realm, levels, spans, widthRatio, joinBelow, joinAbov
   );
 }
 
-export function MapHeader({ title, intro }: { title: string; intro: ReactNode }) {
+export function MapHeader({ title, intro, extra }: { title: string; intro: ReactNode; extra?: ReactNode }) {
   return (
     <header className="mb-10 text-center">
       <h1 className="mb-5 text-3xl font-light tracking-tight text-foreground md:text-4xl lg:text-5xl">{title}</h1>
       <p className="mx-auto max-w-xl font-serif text-lg leading-relaxed text-muted-foreground">{intro}</p>
+      {extra}
     </header>
   );
 }

@@ -6,6 +6,14 @@ import { usePathname } from 'next/navigation';
 import { getAllCanticas, type Cantica } from '@/lib/canticas';
 import { useEffect, useRef, useState } from 'react';
 import ThemeToggle from '@/components/ThemeToggle';
+import {
+  formatShortCantoRef,
+  getCanticaStats,
+  getJourneyStats,
+  getResumeTarget,
+  resumeHref,
+  useJourneyProgress,
+} from '@/lib/journey-progress';
 
 interface NavigationProps {
   cantica?: Cantica;
@@ -14,6 +22,9 @@ interface NavigationProps {
 export default function Navigation({ cantica }: NavigationProps) {
   const pathname = usePathname();
   const canticas = getAllCanticas();
+  const journey = useJourneyProgress();
+  const resume = getResumeTarget(journey);
+  const journeyStats = getJourneyStats(journey);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menu = useRef<HTMLElement>(null);
 
@@ -87,7 +98,38 @@ export default function Navigation({ cantica }: NavigationProps) {
 
         {/* The menu: a list that drops down over the page */}
         {mobileMenuOpen && (
-          <div className="absolute inset-x-0 top-full animate-fade-in border-b border-border bg-background p-3 shadow-lg sm:inset-x-auto sm:right-6 sm:w-64 sm:rounded-b-sm sm:border-x lg:right-8">
+          <div className="absolute inset-x-0 top-full animate-fade-in border-b border-border bg-background p-3 shadow-lg sm:inset-x-auto sm:right-6 sm:w-72 sm:rounded-b-sm sm:border-x lg:right-8">
+            {resume && (
+              <div className="mb-2 pb-2 border-b border-border">
+                <Link
+                  href={resumeHref(resume)}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block rounded-sm bg-card px-4 py-3 transition-colors hover:bg-muted"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs uppercase tracking-wider text-primary">
+                      {resume.isJourneyComplete ? 'Journey complete' : 'Continue'}
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {journeyStats.completed}/{journeyStats.total}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 font-serif text-base text-foreground">
+                    {formatShortCantoRef(resume.cantica, resume.canto)}
+                    {!resume.isNextAfterCompleted && resume.line > 1 && (
+                      <span className="font-sans text-xs text-muted-foreground"> &middot; Line {resume.line}</span>
+                    )}
+                  </div>
+                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all duration-300"
+                      style={{ width: `${Math.max(journeyStats.percent, journeyStats.completed > 0 ? 2 : 0)}%` }}
+                    />
+                  </div>
+                </Link>
+              </div>
+            )}
+
             {/* Cantica Links */}
             <div className="space-y-1">
 {/* The home page's own gate leads to Start here, so the menu doesn't repeat it there */}
@@ -105,21 +147,33 @@ export default function Navigation({ cantica }: NavigationProps) {
                   Start here
                 </Link>
               )}
-              {canticas.map((c) => (
-                <Link
-                  key={c.name}
-                  href={`/${c.name}/1`}
-                  aria-current={cantica === c.name ? 'page' : undefined}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`block px-4 py-3 rounded-sm font-medium transition-all ${
-                    cantica === c.name
-                      ? 'bg-muted text-foreground'
-                      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                  }`}
-                >
-                  {c.displayName}
-                </Link>
-              ))}
+              {canticas.map((c) => {
+                const cStats = getCanticaStats(journey, c.name);
+                const hasActivity = cStats.completed > 0 || cStats.isTargetInProgress;
+                const href = hasActivity
+                  ? `/${c.name}/${cStats.targetCanto}${cStats.isTargetInProgress ? '?resume=1' : ''}`
+                  : `/${c.name}/1`;
+                return (
+                  <Link
+                    key={c.name}
+                    href={href}
+                    aria-current={cantica === c.name ? 'page' : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-baseline justify-between px-4 py-3 rounded-sm font-medium transition-all ${
+                      cantica === c.name
+                        ? 'bg-muted text-foreground'
+                        : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                    }`}
+                  >
+                    <span>{c.displayName}</span>
+                    {cStats.completed > 0 && (
+                      <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                        {cStats.completed}/{cStats.total}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
               {/* Illustrations Link */}
               <Link
                 href="/gallery"
@@ -147,6 +201,11 @@ export default function Navigation({ cantica }: NavigationProps) {
               </Link>
             </div>
 
+            {resume && (
+              <p className="mt-2 pt-2 border-t border-border px-4 text-xs font-normal text-muted-foreground">
+                Progress saved on this device
+              </p>
+            )}
           </div>
         )}
       </div>

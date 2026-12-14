@@ -42,6 +42,10 @@ interface AudioPlayerProps {
   lineAt?: (time: number) => string | null;
   /** The quiet sounds played under the reading, or null for a canto read with the voice alone */
   effects?: NarrationEffects | null;
+  /** Called periodically while playing and on pause/leave, so the journey store tracks audio progress */
+  onProgress?: (time: number, duration: number) => void;
+  /** Called when the canto narration finishes */
+  onComplete?: () => void;
 }
 
 // Save the listener's place at most this often while playing, in seconds
@@ -84,6 +88,8 @@ function NarrationPlayer({
   follow,
   lineAt,
   effects,
+  onProgress,
+  onComplete,
 }: AudioPlayerProps & { timingData: AudioTimingData }) {
   const router = useRouter();
   const canticaName = getCanticaInfo(cantica)?.displayName ?? cantica;
@@ -118,6 +124,13 @@ function NarrationPlayer({
   // A time asked for before the audio could seek (some browsers load nothing until play)
   const pendingTimeRef = useRef<number | null>(start.time > 0 ? start.time : null);
   const lastSavedRef = useRef(start.time);
+  const hasPlayedRef = useRef(false);
+  const onProgressRef = useRef(onProgress);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+    onCompleteRef.current = onComplete;
+  }, [onProgress, onComplete]);
   const barRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
 
@@ -241,6 +254,7 @@ function NarrationPlayer({
     const save = () => {
       if (pendingTimeRef.current === null && audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
         savePosition(cantica, cantoNumber, audio.currentTime, audio.duration);
+        if (hasPlayedRef.current) onProgressRef.current?.(audio.currentTime, audio.duration);
       }
     };
     window.addEventListener('pagehide', save);
@@ -330,6 +344,7 @@ function NarrationPlayer({
     if (Math.abs(audio.currentTime - lastSavedRef.current) >= SAVE_INTERVAL) {
       lastSavedRef.current = audio.currentTime;
       savePosition(cantica, cantoNumber, audio.currentTime, audio.duration);
+      if (hasPlayedRef.current) onProgressRef.current?.(audio.currentTime, audio.duration);
     }
   }, [cantica, cantoNumber]);
 
@@ -351,6 +366,7 @@ function NarrationPlayer({
 
   const handlePlay = useCallback(() => {
     const audio = audioRef.current;
+    hasPlayedRef.current = true;
     setIsPlaying(true);
     setHasPlayed(true);
     setCountdown(null);
@@ -366,6 +382,7 @@ function NarrationPlayer({
     if (audio && pendingTimeRef.current === null) {
       lastSavedRef.current = audio.currentTime;
       savePosition(cantica, cantoNumber, audio.currentTime, audio.duration);
+      if (hasPlayedRef.current) onProgressRef.current?.(audio.currentTime, audio.duration);
     }
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     updateLockScreenPosition();
@@ -375,6 +392,7 @@ function NarrationPlayer({
     setIsPlaying(false);
     setIsBuffering(false);
     savePosition(cantica, cantoNumber, 0, 0);
+    onCompleteRef.current?.();
     if (next) {
       router.prefetch(`/${next.cantica}/${next.number}`);
       setCountdown(AUDIO.NEXT_CANTO_COUNTDOWN);

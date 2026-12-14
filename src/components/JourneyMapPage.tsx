@@ -3,6 +3,7 @@ import Link from 'next/link';
 import EarthSection from '@/components/EarthSection';
 import InfernoMap, { infernoMapWidthRatio } from '@/components/InfernoMap';
 import JourneyScroller from '@/components/JourneyScroller';
+import { MapProgressSummary } from '@/components/MapJourneyStatus';
 import { JOIN_ABOVE, JOIN_BELOW, MAP_COLUMN, MapBlock, MapHeader, TEXT_COLUMN } from '@/components/MapPage';
 import Navigation from '@/components/Navigation';
 import PaintedMap, { PAINTED_MAP_WIDTH_RATIO } from '@/components/PaintedMap';
@@ -35,6 +36,7 @@ export default function JourneyMapPage({ start }: { start: 'inferno' | 'purgator
             Keep scrolling to follow it the whole way.
           </>
         }
+        extra={<MapProgressSummary />}
       />
       <MapBlock realm="inferno" levels={inferno} spans={getMapSpans('inferno')} widthRatio={infernoMapWidthRatio(inferno)}>
         <InfernoMap levels={inferno} painting="/images-map/inferno-dore-2x.webp"

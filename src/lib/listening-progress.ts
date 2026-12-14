@@ -3,7 +3,9 @@
 // browser's storage, which can be missing or refuse writes (private windows, blocked
 // site data), so every read falls back to a default and every write may silently fail.
 
+import { type Cantica } from '@/lib/canticas';
 import { AUDIO } from '@/lib/constants';
+import { getCantoProgress, getJourneyProgress } from '@/lib/journey-progress';
 
 const positionKey = (cantica: string, canto: number) => `narration:position:${cantica}:${canto}`;
 const RATE_KEY = 'narration:rate';
@@ -28,8 +30,12 @@ function write(key: string, value: string | null) {
 
 /** Where the listener stopped in this canto, or 0 to start from the top */
 export function getSavedPosition(cantica: string, canto: number, duration: number): number {
+  const isKeepable = (t: number) => Number.isFinite(t) && t > AUDIO.RESUME_MARGIN && t < duration - AUDIO.RESUME_MARGIN;
   const saved = Number(read(positionKey(cantica, canto)));
-  return Number.isFinite(saved) && saved > AUDIO.RESUME_MARGIN && saved < duration - AUDIO.RESUME_MARGIN ? saved : 0;
+  if (isKeepable(saved)) return saved;
+  // Fall back to the unified journey store (e.g. audio position synced from another device)
+  const fromJourney = getCantoProgress(getJourneyProgress(), cantica as Cantica, canto)?.audioTime;
+  return fromJourney !== undefined && isKeepable(fromJourney) ? fromJourney : 0;
 }
 
 /** Remember the listener's place. A place near either end is forgotten instead. */
